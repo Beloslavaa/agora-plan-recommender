@@ -7,7 +7,8 @@ For each source it records:
   WordPress events API, else "page".
 - `selectors`: CSS selectors for the page's event cards, learned by the LLM
   (see selector_learning.py), only for pages that would otherwise go to the
-  LLM extractor — JSON-LD and dice.fm pages are already read without it.
+  LLM extractor — JSON-LD, dice.fm and madridcitytourism.com (Next.js page
+  data) pages are already read without it.
 
 Results are written to data/fixed_sources.json, which ships inside the
 image — so this runs before a deploy (the quarterly source-discovery Action,
@@ -28,6 +29,7 @@ from agora.backend.application.selector_learning import learn_selectors
 from agora.backend.domain.card_selectors import check_selectors, plans_from_cards
 from agora.backend.domain.event_parsing import (
     extract_dice_listing_events,
+    extract_next_flight_events,
     extract_item_list_urls,
     extract_ld_events,
 )
@@ -39,7 +41,7 @@ logger = logging.getLogger(__name__)
 _sem = asyncio.Semaphore(4)
 
 # How run_fixed_pipeline ends up reading the source after setup.
-Method = Literal["wp_api", "json_ld", "dice", "selectors", "llm", "fetch_failed"]
+Method = Literal["wp_api", "json_ld", "dice", "next_flight", "selectors", "llm", "fetch_failed"]
 
 
 @dataclass
@@ -58,6 +60,8 @@ def _page_method(html: str, url: str) -> Method:
         return "json_ld"
     if urlparse(url).hostname == "dice.fm" and extract_dice_listing_events(html):
         return "dice"
+    if extract_next_flight_events(html, url):
+        return "next_flight"
     return "llm"
 
 

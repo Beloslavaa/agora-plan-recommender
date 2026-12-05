@@ -27,7 +27,9 @@ _CINEMA_EXCLUDE_PARAMS = [f"%{domain}%" for domain in CINEMA_SOURCES]
 
 # Columns update_plan_fields() is allowed to touch — keeps its dynamically-built
 # SET clause from ever interpolating an arbitrary column name.
-PATCHABLE_PLAN_COLUMNS = {"url", "image_url", "ticket_url", "price", "start_date", "end_date", "location"}
+PATCHABLE_PLAN_COLUMNS = {
+    "url", "image_url", "ticket_url", "price", "start_date", "end_date", "location", "source_url",
+}
 
 # Lazily-opened (open=False) so importing this module never makes a network call.
 # prepare_threshold=None disables server-side prepared statements, which don't
@@ -842,6 +844,20 @@ def get_plans_missing_url() -> list[dict]:
         rows = conn.execute(
             "SELECT id, title, source_url, url, image_url, ticket_url, price, start_date, end_date, location "
             "FROM plans WHERE url IS NULL"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_plans_linking_to(domain: str) -> list[dict]:
+    """Every plan (stale included) whose url, image_url or source_url is on
+    *domain* — e.g. a site that moved (scripts/repair_esmadrid_plans.py)."""
+    pattern = f"%{domain}%"
+    with _conn() as conn:
+        rows = conn.execute(
+            "SELECT id, city, title, is_stale, source_url, url, image_url, ticket_url, price, "
+            "start_date, end_date, location "
+            "FROM plans WHERE url ILIKE %s OR image_url ILIKE %s OR source_url ILIKE %s ORDER BY id",
+            (pattern, pattern, pattern),
         ).fetchall()
     return [dict(r) for r in rows]
 

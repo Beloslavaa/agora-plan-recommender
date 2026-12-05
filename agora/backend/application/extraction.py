@@ -10,6 +10,7 @@ from agora.backend.domain.event_parsing import (
     extract_dice_event_details,
     extract_dice_listing_events,
     extract_ld_events,
+    extract_next_flight_events,
     parse_wp_events,
 )
 from agora.backend.domain.schemas import PlanData
@@ -206,6 +207,20 @@ async def extract_plans_from_html(
         if plans:
             logger.info("  ✓ %d plan(s) from dice.fm page data on %s", len(plans), source_url)
             return await _apply_dice_details(fetcher, plans)
+
+    # madridcitytourism.com (Next.js App Router over a Magnolia CMS) shows
+    # almost no event text in its HTML but embeds every listed event as a CMS
+    # node in its serialized page data (see extract_next_flight_events). The
+    # parser only matches that CMS's "@nodeType":"event" nodes, so on any
+    # other page it finds nothing and the LLM runs as usual.
+    plans = [
+        plan_from_ld_event(ev, source_url, source_type, category)
+        for ev in extract_next_flight_events(html, source_url)
+    ]
+    plans = [p for p in plans if p]
+    if plans:
+        logger.info("  ✓ %d plan(s) from Next.js page data on %s", len(plans), source_url)
+        return plans
 
     system = EXTRACTION_SYSTEM.format(
         today=_today().isoformat(),

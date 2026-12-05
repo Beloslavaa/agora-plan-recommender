@@ -1645,6 +1645,21 @@
     "rejected_on": "2026-11-10"
   },
   {
+    "url": "https://www.esmadrid.com/agenda-exposiciones-madrid",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/agenda-de-eventos/exposiciones (now a fixed source)",
+    "rejected_on": "2026-12-05"
+  },
+  {
+    "url": "https://www.esmadrid.com/calendario-eventos-madrid",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/agenda-de-eventos/eventos-anuales-madrid (now a fixed source)",
+    "rejected_on": "2026-12-05"
+  },
+  {
+    "url": "https://www.esmadrid.com/en/events-calendar",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/en/whats-on-madrid/events-calendar (now a fixed source)",
+    "rejected_on": "2026-12-05"
+  },
+  {
     "url": "https://www.esmadrid.com/en/films-their-original-language",
     "reason": "not a listing (article)",
     "rejected_on": "2026-11-10"
@@ -1653,6 +1668,21 @@
     "url": "https://www.esmadrid.com/en/madrid-art-galleries",
     "reason": "not a listing (article)",
     "rejected_on": "2026-11-10"
+  },
+  {
+    "url": "https://www.esmadrid.com/en/whats-on-exhibitions-madrid",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/en/whats-on-madrid/exhibitions (now a fixed source)",
+    "rejected_on": "2026-12-05"
+  },
+  {
+    "url": "https://www.esmadrid.com/en/whats-on-madrid",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/en/whats-on-madrid (now a fixed source)",
+    "rejected_on": "2026-12-05"
+  },
+  {
+    "url": "https://www.esmadrid.com/en/whats-on-theatre-and-dance-madrid",
+    "reason": "site moved: 301 to https://www.madridcitytourism.com/en/whats-on-madrid/theatre-and-dance (now a fixed source)",
+    "rejected_on": "2026-12-05"
   },
   {
     "url": "https://www.esmadrid.com/experiencias-typical-spanish",

@@ -197,20 +197,12 @@
   },
   {
     "name": "Exhibitions in Madrid",
-    "url": "https://www.esmadrid.com/en/whats-on-exhibitions-madrid",
+    "url": "https://www.madridcitytourism.com/en/whats-on-madrid/exhibitions",
     "city": "Madrid",
     "promoted_by": "explorer/PlanCategory.art_exhibitions",
     "is_general_listing": false,
     "extractor": "page",
-    "selectors": {
-      "card": ".node-event.view-mode-grid_2col, .node-event.view-mode-teaser_gadget_full",
-      "title": "h2.field-name-title-field div.field-item, h3.field-name-title-field div.field-item",
-      "link": "a",
-      "date": "p",
-      "image": "img",
-      "location": null,
-      "description": "div.field-name-body div.field-item p, div.field-name-resumen div.field-item p"
-    }
+    "selectors": null
   },
   {
     "name": "Cinema - Madrid",
@@ -241,20 +233,12 @@
   },
   {
     "name": "Madrid Events Calendar: 2026",
-    "url": "https://www.esmadrid.com/en/events-calendar",
+    "url": "https://www.madridcitytourism.com/en/whats-on-madrid/events-calendar",
     "city": "Madrid",
     "promoted_by": "explorer/PlanCategory.cultural",
     "is_general_listing": true,
     "extractor": "page",
-    "selectors": {
-      "card": ".node-event.view-mode-lista_calendario",
-      "title": "h1 a",
-      "link": "h1 a",
-      "date": ".field-name-body .field-item",
-      "image": null,
-      "location": ".field-name-body .field-item",
-      "description": ".field-name-body .field-item"
-    }
+    "selectors": null
   },
   {
     "name": "Exhibitions Barcelona – Digital & Modern Art at ...",
@@ -375,7 +359,7 @@
   },
   {
     "name": "Theatre and dance in Madrid",
-    "url": "https://www.esmadrid.com/en/whats-on-theatre-and-dance-madrid",
+    "url": "https://www.madridcitytourism.com/en/whats-on-madrid/theatre-and-dance",
     "city": "Madrid",
     "promoted_by": "explorer/PlanCategory.comedy_theatre",
     "is_general_listing": false,
@@ -411,20 +395,12 @@
   },
   {
     "name": "What's On in Madrid",
-    "url": "https://www.esmadrid.com/en/whats-on-madrid",
+    "url": "https://www.madridcitytourism.com/en/whats-on-madrid",
     "city": "Madrid",
     "promoted_by": "explorer/PlanCategory.cultural",
     "is_general_listing": true,
     "extractor": "page",
-    "selectors": {
-      "card": ".node-event.view-mode-grid_2col, .node-event.view-mode-teaser_gadget_full",
-      "title": "h2.field-name-title-field .field-item",
-      "link": "a",
-      "date": ".field-name-resumen .field-item p",
-      "image": "img",
-      "location": null,
-      "description": ".field-name-resumen .field-item p"
-    }
+    "selectors": null
   },
   {
     "name": "Corrie Bain International Ceramics School in Barcelona",
@@ -1070,20 +1046,12 @@
   },
   {
     "name": "Agenda Exposiciones",
-    "url": "https://www.esmadrid.com/agenda-exposiciones-madrid",
+    "url": "https://www.madridcitytourism.com/agenda-de-eventos/exposiciones",
     "city": "Madrid",
     "promoted_by": "manual/art_exhibitions",
     "is_general_listing": false,
     "extractor": "page",
-    "selectors": {
-      "card": ".gadget-mixto-grid-3col .node-event",
-      "title": ".field-name-title-field",
-      "link": "a[href*='/agenda/']",
-      "date": ".field-name-resumen",
-      "image": "img",
-      "location": null,
-      "description": ".field-name-resumen"
-    }
+    "selectors": null
   },
   {
     "name": "Cartelera para hoy de Cines Princesa",
@@ -1140,20 +1108,12 @@
   },
   {
     "name": "Calendario de eventos Madrid 2026",
-    "url": "https://www.esmadrid.com/calendario-eventos-madrid",
+    "url": "https://www.madridcitytourism.com/agenda-de-eventos/eventos-anuales-madrid",
     "city": "Madrid",
     "promoted_by": "explorer/PlanCategory.cultural",
     "is_general_listing": true,
     "extractor": "page",
-    "selectors": {
-      "card": ".view-gadget-calendario .views-row",
-      "title": ".field-name-title-field a",
-      "link": ".field-name-title-field a",
-      "date": ".field-name-body",
-      "image": null,
-      "location": null,
-      "description": ".field-name-body"
-    }
+    "selectors": null
   },
   {
     "name": "64 Exposiciones puedes ver hoy en Barcelona, España",

@@ -7,6 +7,7 @@ import json
 import logging
 import re
 from html import unescape
+from urllib.parse import urlparse
 
 from agora.backend.domain.schemas import PlanData
 from agora.backend.domain.url_safety import (
@@ -378,6 +379,172 @@ def parse_wp_events(events: list, max_events: int) -> list[dict]:
         out.append(item)
         if len(out) >= max_events:
             break
+    return out
+
+
+# ── Next.js App Router flight data (madridcitytourism.com) ──
+
+_NEXT_F_PUSH = re.compile(r"self\.__next_f\.push\(")
+_EVENT_STATUSES_SKIPPED = {"finished", "cancelled", "canceled"}
+_PRICE_NUMBER = re.compile(r"(?:€\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*€)")
+
+
+def _next_flight_text(html: str) -> str:
+    """The App Router's serialized page data: every
+    ``self.__next_f.push([1, "..."])`` string, decoded and joined. A pushed
+    array is a JSON literal, so a JSON decoder reads it exactly (escapes,
+    unicode and all), with no regex guessing where each string ends."""
+    decoder = json.JSONDecoder()
+    parts: list[str] = []
+    for m in _NEXT_F_PUSH.finditer(html):
+        try:
+            arr, _ = decoder.raw_decode(html, m.end())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(arr, list) and len(arr) >= 2 and arr[0] == 1 and isinstance(arr[1], str):
+            parts.append(arr[1])
+    return "".join(parts)
+
+
+_FLIGHT_TEXT_ROW = re.compile(rb"([0-9a-f]+):T([0-9a-f]+),")
+
+
+def _flight_rows(flight: str):
+    """Each row's payload in the flight stream. Rows are ``<id>:<payload>\\n``,
+    except text rows, ``<id>:T<hex byte length>,<text>``: their text can hold
+    newlines and isn't newline-terminated, so the next row starts right
+    after it. Those are skipped by their length, counted in UTF-8 bytes."""
+    data = flight.encode("utf-8")
+    pos, n = 0, len(data)
+    while pos < n:
+        m = _FLIGHT_TEXT_ROW.match(data, pos)
+        if m:
+            pos = m.end() + int(m.group(2), 16)
+            continue
+        end = data.find(b"\n", pos)
+        if end == -1:
+            end = n
+        _, sep, payload = data[pos:end].partition(b":")
+        if sep:
+            yield payload.decode("utf-8", errors="replace")
+        pos = end + 1
+
+
+def _walk_dicts(node):
+    if isinstance(node, dict):
+        yield node
+        for v in node.values():
+            yield from _walk_dicts(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk_dicts(v)
+
+
+def _parse_euro_price(value) -> float | None:
+    """Lowest euro amount in a price HTML field ("General €14 / Reduced €10"
+    → 10.0); 0.0 for a free event; None when it names no amount."""
+    text = _wp_text(value)
+    if not text:
+        return None
+    amounts = [float((a or b).replace(",", ".")) for a, b in _PRICE_NUMBER.findall(text)]
+    if amounts:
+        return min(amounts)
+    if re.search(r"\b(free|gratis|gratuit[oa]?|entrada libre)\b", text, re.IGNORECASE):
+        return 0.0
+    return None
+
+
+def extract_next_flight_events(html: str, page_url: str) -> list[dict]:
+    """Events from a madridcitytourism.com listing page, without an LLM.
+
+    The site is a Next.js App Router app over a Magnolia CMS: the listing's
+    visible HTML has almost no event text, but its serialized page data
+    (``self.__next_f``) carries each listed event as a CMS node with
+    ``"@nodeType": "event"``: title, slug, dates, address, the venue's own
+    page, price and a DAM image. An event's own page carries its node the
+    same way. Rows that aren't JSON (text/module rows, see _flight_rows)
+    are skipped. Specific to this site's CMS, so parsing is defensive: any
+    mismatch yields [] and the caller falls back to the usual page scrape.
+
+    Event pages live at ``/en/whats-on/<slug>`` on the English site and
+    ``/agenda/<slug>`` on the Spanish one; images are served from the CMS host
+    (``cms.<domain>``), not www (which 404s for the same path).
+
+    Returns PlanData-shaped dicts, like extract_ld_events.
+    """
+    flight = _next_flight_text(html)
+    if '"@nodeType":"event"' not in flight:
+        return []
+
+    parsed = urlparse(page_url)
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    domain = parsed.netloc.removeprefix("www.")
+    cms_origin = f"{parsed.scheme}://cms.{domain}"
+    event_prefix = "/en/whats-on/" if parsed.path.startswith("/en/") else "/agenda/"
+
+    events: dict[str, dict] = {}
+    for payload in _flight_rows(flight):
+        if not payload.startswith(("{", "[")) or '"@nodeType":"event"' not in payload:
+            continue
+        try:
+            data = json.loads(payload)
+        except json.JSONDecodeError:
+            continue
+        for node in _walk_dicts(data):
+            if node.get("@nodeType") == "event" and node.get("@id"):
+                events.setdefault(str(node["@id"]), node)
+
+    out: list[dict] = []
+    seen_titles: set[str] = set()
+    for ev in events.values():
+        title = re.sub(r"\s+", " ", unescape(str(ev.get("title") or ""))).strip()
+        slug = str(ev.get("slug") or "").strip()
+        if not title or not slug or ev.get("published") is False:
+            continue
+        if str(ev.get("eventStatus") or "").lower() in _EVENT_STATUSES_SKIPPED:
+            continue
+        if title.lower() in seen_titles:
+            continue
+        seen_titles.add(title.lower())
+
+        item: dict = {"title": title, "url": f"{origin}{event_prefix}{slug}"}
+        start = str(ev.get("startDate") or "")[:10]
+        end = str(ev.get("endDate") or "")[:10]
+        if start:
+            item["start_date"] = start
+        if end and end != start:
+            item["end_date"] = end
+
+        # metaDescription is a full sentence ("An exhibition that…");
+        # description is only "Till 24 Jan | Venue".
+        short = _wp_text(ev.get("description"))
+        description = _wp_text(ev.get("metaDescription")) or short
+        if description:
+            item["description"] = description
+
+        image = ev.get("image") if isinstance(ev.get("image"), dict) else {}
+        dam = image.get("@link") or image.get("damUrl")
+        if isinstance(dam, str) and dam.startswith("/"):
+            image_url = normalise_url(f"{cms_origin}{dam}")
+            if image_url:
+                item["image_url"] = image_url
+
+        # The venue's own page for the event — where tickets are, if any.
+        web = normalise_url(ev.get("web")) if isinstance(ev.get("web"), str) else None
+        if web:
+            item["ticket_url"] = web
+
+        venue = short.split("|", 1)[1].strip() if "|" in short else ""
+        address = _wp_text(ev.get("address"))
+        location = ", ".join(p for p in (venue, address) if p)
+        if location:
+            item["location"] = location
+
+        price = _parse_euro_price(ev.get("price"))
+        if price is not None:
+            item["price"] = price
+
+        out.append(item)
     return out
 
 
