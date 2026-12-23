@@ -88,6 +88,29 @@ def _title_words(t: str) -> set[str]:
     return set("".join(c for c in t.lower() if c.isalnum() or c.isspace()).split())
 
 
+def merge_repeat_dates(plans: list[PlanData]) -> list[PlanData]:
+    """One plan per event page, for a source read day by day: a show playing
+    on several days comes in once per day. Runs from its first date to its
+    last. end_date is set even for a single date, so a later scrape always
+    replaces the stored one (compute_merge_updates skips an empty end_date)."""
+    merged: dict[str, PlanData] = {}
+    out: list[PlanData] = []
+    for p in plans:
+        if not p.url or not p.start_date:
+            out.append(p)
+            continue
+        last = p.end_date or p.start_date
+        first_seen = merged.get(p.url)
+        if first_seen is None:
+            p.end_date = last
+            merged[p.url] = p
+            out.append(p)
+        else:
+            first_seen.start_date = min(first_seen.start_date, p.start_date)
+            first_seen.end_date = max(first_seen.end_date, last)
+    return out
+
+
 def same_event_by_title(a: str, b: str, threshold: float = 0.6) -> bool:
     """True if the SHORTER title's words are mostly contained in the longer
     one — catches "Artist" vs "Artist at Venue" style pairs. Deliberately

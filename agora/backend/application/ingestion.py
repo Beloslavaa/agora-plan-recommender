@@ -5,7 +5,7 @@ ingest_cli.py for the CLI adapter that drives this."""
 
 import asyncio
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 from agora.backend.application.enrichment import classify_missing_categories, enrich_plans, prefill_from_stored
 from agora.backend.application.ports import (
@@ -18,13 +18,40 @@ from agora.backend.application.ports import (
 )
 from agora.backend.application.extraction import extract_plans_from_html, extract_plans_from_wp_api
 from agora.backend.domain.card_selectors import check_selectors, plans_from_cards
-from agora.backend.domain.schemas import PlanData
+from agora.backend.domain.event_parsing import extract_ld_events, plan_from_ld_event
+from agora.backend.domain.plan_matching import merge_repeat_dates
+from agora.backend.domain.schemas import FixedSource, PlanData
 from agora.backend.domain.validation import correct_city_from_location, validate_and_filter
 
 logger = logging.getLogger(__name__)
 
 
 _sem = asyncio.Semaphore(5)
+
+# How far ahead a source with one page per day (FixedSource.daily_url) is
+# read. Ingestion runs monthly, so this covers the gap to the next run.
+DAILY_PAGES_AHEAD = 35
+
+
+async def _read_daily_pages(fetcher: PageFetcher, source: FixedSource, category: str | None) -> list[PlanData]:
+    """Plans from each upcoming day's page. JSON-LD only: a day without shows
+    has none, and the LLM, given such pages, mistook the "today" link's date
+    for the shows' date."""
+
+    async def _read(day: date) -> list[PlanData]:
+        url = source.daily_url.replace("{date}", day.isoformat())
+        async with _sem:
+            try:
+                html = await fetcher.fetch_page(url)
+            except Exception as e:
+                logger.warning("  ✗ Failed to fetch %s: %s", url, e or type(e).__name__)
+                return []
+        plans = [plan_from_ld_event(ev, url, "fixed", category) for ev in extract_ld_events(html, base_url=url)]
+        return [p for p in plans if p]
+
+    today = date.today()
+    per_day = await asyncio.gather(*[_read(today + timedelta(days=i)) for i in range(DAILY_PAGES_AHEAD)])
+    return merge_repeat_dates([p for day_plans in per_day for p in day_plans])
 
 
 async def run_fixed_pipeline(
@@ -44,6 +71,16 @@ async def run_fixed_pipeline(
             # category search discovered it under, not what every event on
             # a multi-category page actually is (see FixedSource docstring).
             category = None if source.is_general_listing else source.promoted_category()
+
+            if source.daily_url:
+                daily_plans = await _read_daily_pages(fetcher, source, category)
+                if daily_plans:
+                    logger.info("  ✓ %d plan(s) from %d daily pages of %s",
+                                len(daily_plans), DAILY_PAGES_AHEAD, source.name)
+                    plans.extend(daily_plans)
+                else:
+                    logger.warning("  ! %s: no events on any daily page — has the site changed?", source.name)
+                continue
 
             # A WordPress site with an events plugin publishes the same events
             # as JSON — when it does, that replaces scraping its pages.

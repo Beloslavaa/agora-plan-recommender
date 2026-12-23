@@ -147,6 +147,10 @@ class FixedSource(BaseModel):
     # CSS selectors for this page's event cards, learned and checked once by
     # `main.py --mode setup-sources` — when set, the page is read without the LLM.
     selectors: CardSelectors | None = None
+    # For a site with one programme page per day: that page's URL, with
+    # {date} where the ISO date goes. When set, the next DAILY_PAGES_AHEAD
+    # days are read (JSON-LD only) instead of `url`.
+    daily_url: str | None = None
 
     def promoted_category(self) -> str | None:
         """The category this source was promoted under, e.g.

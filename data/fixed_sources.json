@@ -666,13 +666,14 @@
     }
   },
   {
-    "name": "всички - Theatre.Art.Bg",
-    "url": "https://theatre.art.bg/t/%D0%B2%D1%81%D0%B8%D1%87%D0%BA%D0%B8",
+    "name": "Theatre.Art.Bg – програма София",
+    "url": "https://theatre.art.bg/calendar.php?city=20",
     "city": "Sofia",
     "promoted_by": "explorer/PlanCategory.comedy_theatre",
     "is_general_listing": false,
     "extractor": "page",
-    "selectors": null
+    "selectors": null,
+    "daily_url": "https://theatre.art.bg/calendar.php?date={date}&city=20"
   },
   {
     "name": "Календар - София",

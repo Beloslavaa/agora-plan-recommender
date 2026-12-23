@@ -108,6 +108,18 @@ def _parse_ld_event(obj: dict, base_url: str | None = None) -> dict | None:
     return out
 
 
+def _load_ld_json(raw: str):
+    """Parse one JSON-LD script, or None. Retries without `//` comment lines,
+    which aren't valid JSON but some sites leave in (theatre.art.bg comments
+    out its empty price fields, which hid every event on the page)."""
+    for text in (raw, re.sub(r"(?m)^\s*//.*$", "", raw)):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
 def extract_ld_events(html: str, base_url: str | None = None) -> list[dict]:
     """Parse JSON-LD from *html* and return normalised event dicts.
 
@@ -131,9 +143,8 @@ def extract_ld_events(html: str, base_url: str | None = None) -> list[dict]:
         re.DOTALL | re.IGNORECASE,
     )
     for raw in scripts:
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
+        data = _load_ld_json(raw)
+        if data is None:
             continue
 
         candidates: list = data if isinstance(data, list) else [data]

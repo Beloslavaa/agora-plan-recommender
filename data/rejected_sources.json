@@ -1080,6 +1080,11 @@
     "rejected_on": "2026-11-10"
   },
   {
+    "url": "https://theatre.art.bg/t/%D0%B2%D1%81%D0%B8%D1%87%D0%BA%D0%B8",
+    "reason": "catalogue without dates — replaced by the daily programme pages",
+    "rejected_on": "2026-12-23"
+  },
+  {
     "url": "https://theexhibitionsgroup.org.uk/",
     "reason": "not a listing (other)",
     "rejected_on": "2026-11-10"
