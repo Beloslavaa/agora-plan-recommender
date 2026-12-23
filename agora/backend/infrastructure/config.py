@@ -24,7 +24,9 @@ class Settings(BaseSettings):
     llm_provider: str = "openai"
     openai_model: str = "gpt-4o"
     openai_base_url: str = ""
-    anthropic_model: str = "claude-sonnet-4-20250514"
+    # Needs a model that supports `effort` (Haiku 5.5, Sonnet/Opus 4.6 and later) —
+    # AnthropicProvider always sends it, and Haiku 4.5 rejects it.
+    anthropic_model: str = "claude-haiku-5-5"
     # "gemini-2.0-flash" was retired by Google (calls now 404 with "no longer
     # available") — the -latest alias tracks whatever Google currently
     # recommends instead of pinning a dated model name that can be sunset
@@ -40,7 +42,7 @@ class Settings(BaseSettings):
     # accepts it (checked with scripts/check_light_model.py).
     gemini_light_model: str = "gemini-2.5-flash-lite"
     openai_light_model: str = "gpt-4o-mini"
-    anthropic_light_model: str = "claude-haiku-4-5"
+    anthropic_light_model: str = "claude-haiku-5-5"
     # Used by the semantic recommender (agora/backend/recommender/semantic.py)
     # to embed plans and build user taste profiles. Called through Gemini's
     # OpenAI-compatible endpoint (same pattern as GeminiProvider in llm.py),

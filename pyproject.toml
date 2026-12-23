@@ -10,6 +10,9 @@ requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.10.0",
     "pydantic-settings>=2.7.0",
+    # Claude, for llm_provider=anthropic. openai stays needed either way: Gemini
+    # (embeddings, source discovery) is called through it.
+    "anthropic>=1.4.0",
     "openai>=1.55.0",
     "httpx>=0.28.0",
     # CSS selectors for listing pages read without the LLM
@@ -30,10 +33,6 @@ dependencies = [
     # password hashing for login
     "bcrypt>=4.0",
 ]
-
-[project.optional-dependencies]
-# Only if you set llm_provider=anthropic: `uv sync --extra anthropic`.
-anthropic = ["anthropic>=0.40.0"]
 
 [dependency-groups]
 # Offline LightGCN training (notebooks/ — see AGENTS.md). Never imported at

@@ -6,12 +6,18 @@ from agora.backend.infrastructure.llm.quota import raise_if_quota_exhausted
 
 logger = logging.getLogger(__name__)
 
+# Claude thinks before answering, and those tokens count toward max_tokens.
+# Callers size max_tokens for the visible answer alone (as little as 256), so
+# this is added on top; only tokens actually used are billed.
+_THINKING_HEADROOM = 8192
+
 
 class AnthropicProvider(LLMProvider):
-    def __init__(self, model: str | None = None) -> None:
+    def __init__(self, model: str | None = None, effort: str = "medium") -> None:
         from anthropic import AsyncAnthropic
         self._client = AsyncAnthropic(api_key=settings.anthropic_api_key)
         self._model = model or settings.anthropic_model
+        self._effort = effort
 
     async def complete(
         self,
@@ -20,21 +26,26 @@ class AnthropicProvider(LLMProvider):
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> str:
+        # temperature is accepted to satisfy the port but not sent: current
+        # Claude models reject it, and the SDK no longer has the parameter.
         kwargs = dict(
             model=self._model,
-            max_tokens=max_tokens,
-            temperature=temperature,
+            max_tokens=max_tokens + _THINKING_HEADROOM,
+            output_config={"effort": self._effort},
             messages=[{"role": "user", "content": prompt}],
         )
         if system:
             kwargs["system"] = system
-        resp = await self._client.messages.create(**kwargs)
-        # Return the first text block rather than assuming content[0] is text —
-        # a future model could emit a non-text block (e.g. tool use) first.
-        for block in resp.content:
-            if getattr(block, "type", None) == "text":
-                return block.text
-        return "".join(getattr(b, "text", "") for b in resp.content)
+        # Streamed because the SDK refuses non-streaming calls with a
+        # max_tokens as large as extraction's.
+        async with self._client.messages.stream(**kwargs) as stream:
+            resp = await stream.get_final_message()
+        if resp.stop_reason == "refusal":
+            raise RuntimeError(f"{self._model} declined the request")
+        if resp.stop_reason == "max_tokens":
+            logger.warning("%s ran out of max_tokens — the answer is cut off", self._model)
+        # Thinking blocks can come before the text ones.
+        return "".join(b.text for b in resp.content if b.type == "text")
 
     async def parse_json(
         self,
@@ -182,4 +193,8 @@ def get_llm_provider(light: bool = False) -> LLMProvider:
         msg = f"Unknown LLM provider: {settings.llm_provider}. Available: {list(providers)}"
         raise ValueError(msg)
     cls, light_model = entry
+    if light and cls is AnthropicProvider:
+        # Rewording and classifying need little thinking. Page extraction keeps
+        # Claude's default, "medium".
+        return cls(light_model, effort="low")
     return cls(light_model if light else None)
